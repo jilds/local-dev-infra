@@ -1,0 +1,32 @@
+services:
+
+  postgresql-conduktor:
+    image: postgres:latest
+    hostname: postgresql-conduktor
+    volumes:
+      - pg_conduktor_data:/var/lib/postgresql
+    environment:
+      POSTGRES_DB: "ConduktorDb"
+      POSTGRES_USER: "conduktor"
+      POSTGRES_PASSWORD: "conduktor-pass"
+      POSTGRES_HOST_AUTH_METHOD: "scram-sha-256"
+
+  conduktor-console:
+    image: conduktor/conduktor-console:latest
+    ports:
+      - "9080:8080"
+    volumes:
+      - conduktor_data:/var/conduktor
+    environment:
+      CDK_DATABASE_URL: "postgresql://conduktor:conduktor-pass@postgresql-conduktor:5432/ConduktorDb"
+      CDK_CLUSTERS_0_ID: "default"
+      CDK_CLUSTERS_0_NAME: "My Local Kafka Cluster"
+      CDK_CLUSTERS_0_COLOR: "#0013E7"
+      CDK_CLUSTERS_0_BOOTSTRAPSERVERS: "PLAINTEXT://kafka:29092"
+      CDK_CLUSTERS_0_SCHEMAREGISTRY_URL: "http://kafka-schema-registry:8081"
+      CDK_CLUSTERS_0_KAFKACONNECTS_0_URL: "http://kafka-connect:8083"
+      CDK_CLUSTERS_0_KAFKACONNECTS_0_NAME: "full stack kafka connect"
+
+volumes:
+  pg_conduktor_data: {}
+  conduktor_data: {}
