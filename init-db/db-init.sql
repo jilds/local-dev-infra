@@ -1,22 +1,16 @@
--- Set Variables
--- Database and schema
-\set DB_NAME            'mydb'
-\set SCHEMA_NAME        'public'
-
--- Roles
-\set ROLE_OWNER         'role_owner'
-\set ROLE_READ_WRITE    'role_read_write'
-\set ROLE_READ_ONLY     'role_read_only'
-
--- Users
-\set OWNER_USER         'app_owner'
-\set OWNER_PASSWORD     'app_owner_password'
-\set APP_USER           'app_user'
-\set APP_PASSWORD       'app_user_password'
-
-
 -- Create Database
-CREATE DATABASE hi_dev;
+CREATE DATABASE app_db;
+\connect app_db
+
+--Create Schema
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.schemata WHERE schema_name = 'app_schema'
+    ) THEN
+        EXECUTE format('CREATE SCHEMA %I', 'app_schema');
+    END IF;
+END$$;
 
 -- Create Roles
 DO $$
@@ -33,15 +27,6 @@ BEGIN
         EXECUTE format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION', 'role_read_only');
     END IF;
 END$$;
-
-
-\connect hi_dev
-
--- Database-Level Permissions
-GRANT CONNECT ON DATABASE hi_dev TO role_owner, role_read_write, role_read_only;
-
-ALTER DATABASE hi_dev OWNER TO role_owner;
-ALTER SCHEMA public OWNER TO role_owner;
 
 
 --Create Owner User and App User
@@ -62,12 +47,31 @@ BEGIN
     GRANT role_read_write TO app_user;
 END$$;
 
---Schema level Permissions
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM information_schema.schemata WHERE schema_name = 'hi'
-    ) THEN
-        EXECUTE format('CREATE SCHEMA %I', 'hi');
-    END IF;
-END$$;
+-- Database-Level Permissions
+GRANT CONNECT ON DATABASE app_db TO app_owner, app_user;
+
+ALTER DATABASE app_db OWNER TO app_owner;
+ALTER SCHEMA public OWNER TO app_owner;
+ALTER SCHEMA app_schema OWNER TO app_owner;
+
+
+-- Read‑only
+GRANT USAGE ON SCHEMA app_schema TO role_read_only;
+GRANT SELECT ON ALL TABLES IN SCHEMA app_schema TO role_read_only;
+--Default for future tables
+ALTER DEFAULT PRIVILEGES IN SCHEMA app_schema GRANT SELECT ON TABLES TO role_read_only;
+
+-- Read/write
+GRANT USAGE ON SCHEMA app_schema TO role_read_write;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA app_schema TO role_read_write;
+GRANT SELECT, USAGE ON ALL SEQUENCES IN SCHEMA app_schema TO role_read_write;
+--Default for future tables
+ALTER DEFAULT PRIVILEGES IN SCHEMA app_schema GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO role_read_write;
+ALTER DEFAULT PRIVILEGES IN SCHEMA app_schema GRANT SELECT, USAGE ON SEQUENCES TO role_read_write;
+
+-- Owner
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA app_schema TO role_owner;
+GRANT ALL PRIVILEGES ON SCHEMA app_schema TO role_owner;
+--Default for future tables
+ALTER DEFAULT PRIVILEGES IN SCHEMA app_schema GRANT ALL PRIVILEGES ON TABLES TO role_owner;
+ALTER DEFAULT PRIVILEGES IN SCHEMA app_schema GRANT ALL PRIVILEGES ON SEQUENCES TO role_owner;
